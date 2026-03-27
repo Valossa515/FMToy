@@ -60,7 +60,7 @@ public class AuthController {
 	public ResponseEntity<?> authenticateUser(@Valid @RequestBody LoginRequest loginRequest) {
 
 		Authentication authentication = authenticationManager.authenticate(
-				new UsernamePasswordAuthenticationToken(loginRequest.getUsername(), loginRequest.getPassword()));
+				new UsernamePasswordAuthenticationToken(loginRequest.username(), loginRequest.password()));
 
 		SecurityContextHolder.getContext().setAuthentication(authentication);
 		String jwt = jwtUtils.generateJwtToken(authentication);
@@ -77,19 +77,19 @@ public class AuthController {
 
 	@PostMapping("/signup")
 	public ResponseEntity<?> registerUser(@Valid @RequestBody SignupRequest signUpRequest) {
-		if (clienteRepository.existsByUsername(signUpRequest.getUsername())) {
+		if (clienteRepository.existsByUsername(signUpRequest.username())) {
 			return ResponseEntity.badRequest().body(new MessageResponse("Erro: Este Username já existe!"));
 		}
 
-		if (clienteRepository.existsByEmail(signUpRequest.getEmail())) {
+		if (clienteRepository.existsByEmail(signUpRequest.email())) {
 			return ResponseEntity.badRequest().body(new MessageResponse("Erro: Este Email já existe!"));
 		}
 
 		// Create new user's account
-		Cliente user = new Cliente(signUpRequest.getUsername(), signUpRequest.getEmail(),
-				encoder.encode(signUpRequest.getPassword()));
+		Cliente user = new Cliente(signUpRequest.username(), signUpRequest.email(),
+				encoder.encode(signUpRequest.password()));
 
-		Set<String> strRoles = signUpRequest.getRole();
+		Set<String> strRoles = signUpRequest.role();
 		Set<Roles> roles = new HashSet<>();
 
 		if (strRoles == null) {
@@ -98,28 +98,20 @@ public class AuthController {
 			roles.add(userRole);
 		} else {
 			strRoles.forEach(role -> {
-				switch (role) {
-				case "admin":
-					Roles adminRole = roleRepository.findByName(ERole.ROLE_ADMIN)
-							.orElseThrow(() -> new RuntimeException("Erro: Perfil não encontrado."));
-					roles.add(adminRole);
-					break;
-				case "mod":
-					Roles modRole = roleRepository.findByName(ERole.ROLE_MODERATOR)
-							.orElseThrow(() -> new RuntimeException("Erro: Perfil não encontrado."));
-					roles.add(modRole);
-					break;
-				default:
-					Roles userRole = roleRepository.findByName(ERole.ROLE_USER)
-							.orElseThrow(() -> new RuntimeException("Erro: Perfil não encontrado."));
-					roles.add(userRole);
-				}
+				ERole eRole = switch (role) {
+					case "admin" -> ERole.ROLE_ADMIN;
+					case "mod" -> ERole.ROLE_MODERATOR;
+					default -> ERole.ROLE_USER;
+				};
+				Roles resolved = roleRepository.findByName(eRole)
+						.orElseThrow(() -> new RuntimeException("Erro: Perfil não encontrado."));
+				roles.add(resolved);
 			});
 		}
 
 		user.setRoles(roles);
 		clienteRepository.save(user);
-		kafkaProducerConfig.sendMessage("Usuário registrado com sucesso: " + signUpRequest.getUsername());
+		kafkaProducerConfig.sendMessage("Usuário registrado com sucesso: " + signUpRequest.username());
 		return ResponseEntity.ok(new MessageResponse("Usuário registrado com sucesso!"));
 	}
 

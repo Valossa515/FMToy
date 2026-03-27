@@ -1,18 +1,14 @@
 package br.com.felipe.FMToy.controllers.utils;
 
-import java.io.UnsupportedEncodingException;
 import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
 public class URL {
 
 	public static String decodeParam(String s) {
-		try {
-			return URLDecoder.decode(s, "UTF-8");
-		} catch (UnsupportedEncodingException e) {
-			return "";
-		}
+		return URLDecoder.decode(s, StandardCharsets.UTF_8);
 	}
 
 	public static List<Long> decodeLongList(String s) {
@@ -25,12 +21,10 @@ public class URL {
 				try {
 					list.add(Long.parseLong(value));
 				} catch (NumberFormatException e) {
-					// Trate a exceção ou simplesmente ignore valores não numéricos
-					// Se desejar, você pode registrar um log de erro aqui
+					// Ignora valores não numéricos
 				}
 			}
 		}
 		return list;
 	}
-
 }

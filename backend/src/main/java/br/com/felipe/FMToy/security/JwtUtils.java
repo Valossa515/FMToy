@@ -1,7 +1,8 @@
 package br.com.felipe.FMToy.security;
 
-import java.security.Key;
 import java.util.Date;
+
+import javax.crypto.SecretKey;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -14,7 +15,6 @@ import br.com.felipe.FMToy.kafka.KafkaProducerConfig;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.MalformedJwtException;
-import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.UnsupportedJwtException;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
@@ -31,65 +31,64 @@ public class JwtUtils {
 
 	@Autowired
 	private KafkaProducerConfig kafkaProducerConfig;
-	
+
 	@Autowired
-    private InvalidTokenManager invalidTokenManager;
+	private InvalidTokenManager invalidTokenManager;
 
-	
 	public String generateJwtToken(Authentication authentication) {
-        UserDetailsImpl userPrincipal = (UserDetailsImpl) authentication.getPrincipal();
+		UserDetailsImpl userPrincipal = (UserDetailsImpl) authentication.getPrincipal();
 
-        String jwt = Jwts.builder()
-                .setSubject(userPrincipal.getUsername())
-                .setIssuedAt(new Date())
-                .setExpiration(new Date((new Date()).getTime() + jwtExpirationMs))
-                .signWith(key(), SignatureAlgorithm.HS256)
-                .compact();
+		String jwt = Jwts.builder()
+				.subject(userPrincipal.getUsername())
+				.issuedAt(new Date())
+				.expiration(new Date((new Date()).getTime() + jwtExpirationMs))
+				.signWith(key())
+				.compact();
 
-        // Enviar mensagem ao Kafka quando um token JWT é gerado
-        kafkaProducerConfig.sendMessage("Token JWT: " + jwt + " gerado para o usuário: " + userPrincipal.getUsername());
+		kafkaProducerConfig
+				.sendMessage("Token JWT: " + jwt + " gerado para o usuário: " + userPrincipal.getUsername());
 
-        return jwt;
-    }
+		return jwt;
+	}
 
-    private Key key() {
-        return Keys.hmacShaKeyFor(Decoders.BASE64.decode(jwtSecret));
-    }
+	private SecretKey key() {
+		return Keys.hmacShaKeyFor(Decoders.BASE64.decode(jwtSecret));
+	}
 
-    public String getUserNameFromJwtToken(String token) {
-        return Jwts.parserBuilder().setSigningKey(key()).build()
-                .parseClaimsJws(token).getBody().getSubject();
-    }
+	public String getUserNameFromJwtToken(String token) {
+		return Jwts.parser().verifyWith(key()).build()
+				.parseSignedClaims(token).getPayload().getSubject();
+	}
 
-    public boolean validateJwtToken(String authToken) {
-    	
-    	if(invalidTokenManager.isTokenInvalid(authToken)) {
-    		logger.error("JWT token is invalid: {}", authToken);
-    		kafkaProducerConfig.sendMessage("JWT token inválido: " + authToken);
-            return false;
-    	}
-    	
-        try {
-            Jwts.parserBuilder().setSigningKey(key()).build().parse(authToken);
-            return true;
-        } catch (MalformedJwtException e) {
-            logger.error("Invalid JWT token: {}", e.getMessage());
-            kafkaProducerConfig.sendMessage("JWT token inválido: " + e.getMessage());
-        } catch (ExpiredJwtException e) {
-            logger.error("JWT token is expired: {}", e.getMessage());
-            kafkaProducerConfig.sendMessage("JWT token expirado: " + e.getMessage());
-        } catch (UnsupportedJwtException e) {
-            logger.error("JWT token is unsupported: {}", e.getMessage());
-            kafkaProducerConfig.sendMessage("JWT token não é suportado: " + e.getMessage());
-        } catch (IllegalArgumentException e) {
-            logger.error("JWT claims string is empty: {}", e.getMessage());
-            kafkaProducerConfig.sendMessage("JWT claims string está vazia: " + e.getMessage());
-        }
+	public boolean validateJwtToken(String authToken) {
 
-        return false;
-    }
-    
-    public void invalidateToken(String token) {
-    	invalidTokenManager.addInvalidToken(token);
-    }
+		if (invalidTokenManager.isTokenInvalid(authToken)) {
+			logger.error("JWT token is invalid: {}", authToken);
+			kafkaProducerConfig.sendMessage("JWT token inválido: " + authToken);
+			return false;
+		}
+
+		try {
+			Jwts.parser().verifyWith(key()).build().parseSignedClaims(authToken);
+			return true;
+		} catch (MalformedJwtException e) {
+			logger.error("Invalid JWT token: {}", e.getMessage());
+			kafkaProducerConfig.sendMessage("JWT token inválido: " + e.getMessage());
+		} catch (ExpiredJwtException e) {
+			logger.error("JWT token is expired: {}", e.getMessage());
+			kafkaProducerConfig.sendMessage("JWT token expirado: " + e.getMessage());
+		} catch (UnsupportedJwtException e) {
+			logger.error("JWT token is unsupported: {}", e.getMessage());
+			kafkaProducerConfig.sendMessage("JWT token não é suportado: " + e.getMessage());
+		} catch (IllegalArgumentException e) {
+			logger.error("JWT claims string is empty: {}", e.getMessage());
+			kafkaProducerConfig.sendMessage("JWT claims string está vazia: " + e.getMessage());
+		}
+
+		return false;
+	}
+
+	public void invalidateToken(String token) {
+		invalidTokenManager.addInvalidToken(token);
+	}
 }
