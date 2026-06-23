@@ -14,7 +14,6 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
-import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
@@ -24,11 +23,11 @@ import br.com.felipe.FMToy.security.UserDetailsServiceImpl;
 
 @Configuration
 @EnableMethodSecurity
-public class WebSecurityConfig {	
-	
+public class WebSecurityConfig {
+
 	@Value("${cors.origins}")
 	private String corsOrigins;
-	
+
 	@Autowired
 	UserDetailsServiceImpl userDetailsService;
 
@@ -42,11 +41,8 @@ public class WebSecurityConfig {
 
 	@Bean
 	DaoAuthenticationProvider authenticationProvider() {
-		DaoAuthenticationProvider authProvider = new DaoAuthenticationProvider();
-
-		authProvider.setUserDetailsService(userDetailsService);
+		DaoAuthenticationProvider authProvider = new DaoAuthenticationProvider(userDetailsService);
 		authProvider.setPasswordEncoder(passwordEncoder());
-
 		return authProvider;
 	}
 
@@ -64,31 +60,26 @@ public class WebSecurityConfig {
 	SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
 		http.csrf(csrf -> csrf.disable())
 				.exceptionHandling(exception -> exception.authenticationEntryPoint(unauthorizedHandler))
-				//.exceptionHandling(exception -> exception.accessDeniedHandler(new CustomAccessDeniedHandler()))
 				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 				.authorizeHttpRequests(auth -> auth
-						  
-						  .requestMatchers(AntPathRequestMatcher.antMatcher("/auth/**")).permitAll()
-			        	  .requestMatchers(AntPathRequestMatcher.antMatcher("/test/**")).permitAll()
-			        	  .requestMatchers(AntPathRequestMatcher.antMatcher("/h2-console/**")).permitAll()
-			        	  .requestMatchers(AntPathRequestMatcher.antMatcher("/swagger-ui/**")).permitAll()
-			        	  .requestMatchers(AntPathRequestMatcher.antMatcher("/v3/api-docs/**")).permitAll()
-			        	  .requestMatchers(AntPathRequestMatcher.antMatcher("/categorias/**")).permitAll()
-			        	  .requestMatchers(AntPathRequestMatcher.antMatcher("/produtos/**")).permitAll()
-			        	  .requestMatchers(AntPathRequestMatcher.antMatcher("/clientes/**")).permitAll()
-			        	  .requestMatchers(AntPathRequestMatcher.antMatcher("/estados/**")).permitAll()
-						  .anyRequest().authenticated());
+						.requestMatchers("/auth/**").permitAll()
+						.requestMatchers("/test/**").permitAll()
+						.requestMatchers("/h2-console/**").permitAll()
+						.requestMatchers("/swagger-ui/**").permitAll()
+						.requestMatchers("/v3/api-docs/**").permitAll()
+						.requestMatchers("/categorias/**").permitAll()
+						.requestMatchers("/produtos/**").permitAll()
+						.requestMatchers("/clientes/**").permitAll()
+						.requestMatchers("/estados/**").permitAll()
+						.anyRequest().authenticated());
 
-		// fix H2 database console: Refused to display ' in a frame because it set
-		// 'X-Frame-Options' to 'deny'
 		http.headers(headers -> headers.frameOptions(frameOption -> frameOption.sameOrigin()));
 		http.authenticationProvider(authenticationProvider());
 		http.addFilterBefore(authenticationJwtTokenFilter(), UsernamePasswordAuthenticationFilter.class);
 
 		return http.build();
 	}
-	
-	
+
 	@Bean
 	WebMvcConfigurer corsConfigurer() {
 		return new WebMvcConfigurer() {
@@ -98,5 +89,4 @@ public class WebSecurityConfig {
 			}
 		};
 	}
-
 }
