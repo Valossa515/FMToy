@@ -12,12 +12,14 @@ import lombok.extern.log4j.Log4j2;
 public class KafkaProducerConfig {
 	@Value("${topic.log_infos}")
 	private String topicLogsInfo;
-	
-	@Autowired
+
+	@Autowired(required = false)
 	private KafkaTemplate<String, String> kafkaTemplate;
-	
-	public void sendMessage(String message){
-		this.kafkaTemplate.send(topicLogsInfo, message);
+
+	public void sendMessage(String message) {
+		if (kafkaTemplate != null) {
+			this.kafkaTemplate.send(topicLogsInfo, message);
+		}
 		log.info("Enviando mensagem ao topico de Logs {}", message);
 	}
 }
