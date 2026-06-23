@@ -1,9 +1,9 @@
 package br.com.felipe.FMToy.config;
 
-import org.springframework.boot.autoconfigure.jackson.Jackson2ObjectMapperBuilderCustomizer;
-import org.springframework.context.annotation.Bean;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Configuration;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 
 import br.com.felipe.FMToy.entities.PagamentoComBoleto;
@@ -12,13 +12,9 @@ import br.com.felipe.FMToy.entities.PagamentoComCartao;
 @Configuration
 public class JacksonConfig {
 
-	@Bean
-	Jackson2ObjectMapperBuilderCustomizer jacksonCustomizer() {
-		return builder -> builder
-				.featuresToDisable(SerializationFeature.FAIL_ON_EMPTY_BEANS)
-				.postConfigurer(objectMapper -> {
-					objectMapper.registerSubtypes(PagamentoComCartao.class);
-					objectMapper.registerSubtypes(PagamentoComBoleto.class);
-				});
+	@Autowired
+	void configureObjectMapper(ObjectMapper objectMapper) {
+		objectMapper.registerSubtypes(PagamentoComCartao.class, PagamentoComBoleto.class);
+		objectMapper.disable(SerializationFeature.FAIL_ON_EMPTY_BEANS);
 	}
 }
